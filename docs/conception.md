@@ -97,12 +97,10 @@ Décisions prises :
 
 - TypeScript + Node + PostgreSQL (Docker), voir ADR 0001.
 - Dépôt public sous le compte GitHub POWLAIR, `ressource/` inclus à la demande de l'utilisateur.
-- Équipe de deux : deux briques chacun.
+- Équipe de deux : Lenny JEAN-BAPTISTE prend les briques 1 et 2, Paul CLAVERIE les briques 3 et 4.
 
 Questions ouvertes :
 
-- [ ] Qui prend quelles briques ? (propositions : 1+2 et 3+4)
-- [ ] Nom de l'équipe et du second équipier
 - [ ] Où est le dépôt du cours (adresses, réseau) ?
 
 ## Références
