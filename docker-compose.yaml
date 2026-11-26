@@ -1,0 +1,10 @@
+# PostgreSQL with pg_trgm, used only by the brick 1 approach "pg_trgm index".
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: rde
+      POSTGRES_PASSWORD: rde
+      POSTGRES_DB: rde
+    ports:
+      - "5433:5432"

@@ -1,0 +1,24 @@
+{
+  "name": "rive-droite-express",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rive Droite Express: delivery in under two hours, four algorithmic bricks compared by measurement.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "generate": "tsx bench/generate.ts",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "export:conversation": "node scripts/export-conversation.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^20.17.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

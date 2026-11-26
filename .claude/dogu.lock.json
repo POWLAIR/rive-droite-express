@@ -1,0 +1,120 @@
+{
+  "catalog": "POWLAIR/dogu@0618ef6c3b62ac62bec8ebb905c888b57927809c",
+  "profile": {
+    "name": "rive-droite-express",
+    "kind": "cli",
+    "stack": ["typescript", "nodejs", "pnpm", "vitest", "postgresql", "docker", "github"],
+    "needs": ["tests", "benchmark", "docs"],
+    "phase": "conception",
+    "conventions": {
+      "docLanguage": "fr",
+      "codeLanguage": "en",
+      "commits": "conventional",
+      "tracker": "none"
+    }
+  },
+  "assets": [
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "files": {}
+    },
+    {
+      "id": "claude-md",
+      "version": "1.2.0",
+      "files": {
+        "CLAUDE.md#dogu:claude-md": "sha256:64d03011260ea54dfc206e254966956e4441d19a8217785b93262d43e1451e15"
+      },
+      "variables": {
+        "agentsImport": "",
+        "conceptionImport": "",
+        "conceptionPath": "docs/conception.md",
+        "currentPhase": "Phase 1 — Socle : dépôt public, outillage Claude, squelette src/ bench/ tests/ adr/ et fiche de cadrage. Critère de fin : dépôt poussé avec FICHE_DE_CADRAGE.md (ven. 27 nov. 2026).",
+        "gitEmail": "114736502+POWLAIR@users.noreply.github.com",
+        "gitName": "POWLAIR",
+        "githubAccount": "POWLAIR",
+        "pitch": "Application de livraison en moins de deux heures pour la start-up fictive Rive Droite Express (sujet 2 du rendu 2 d'algorithmie comparative, EFREI Bordeaux). Quatre briques (rattacher l'adresse, attribuer la commande, calculer un temps de trajet, insérer et charger), chacune comparant au moins deux approches par la mesure, avec un ADR par brique.",
+        "projectName": "Rive Droite Express"
+      }
+    },
+    {
+      "id": "deny-secrets",
+      "version": "1.0.0",
+      "files": {
+        ".claude/settings.json#permissions": "sha256:833e29251822e18728133730ab0d4e17f8d5c043c8be6bdecccba32ee8bfcc5a"
+      }
+    },
+    {
+      "id": "docker-compose",
+      "version": "0.1.0",
+      "files": {
+        ".claude/skills/docker-compose/SKILL.md": "sha256:691d9e9a38be8064e94b974f6aae28e3a033f50c1fbe829e4cdaff50a7abd175"
+      }
+    },
+    {
+      "id": "format-apres-edition",
+      "version": "0.2.0",
+      "files": {
+        ".claude/hooks/format.mjs": "sha256:b8a5c285b906dfb3e60e9f3acafc53be3a519ff8a9cd61f3abb6380a1467a502",
+        ".claude/settings.json#hooks": "sha256:3ebc8efb968a2d66fa1a5322098f6857684683ff66743d003e9ff23f27016227"
+      }
+    },
+    {
+      "id": "garde-secrets",
+      "version": "0.2.0",
+      "files": {
+        ".claude/hooks/garde_secrets.py": "sha256:85d338b8e29126374381eb1d6ce8a8363fa12ffea6c043302a5ab562b3404cfa",
+        ".claude/settings.json#hooks": "sha256:49e9f58cb98c7882f5145102dd035e66897af5ebc9cbf27b98f82c47676c2774"
+      }
+    },
+    {
+      "id": "gh-lecture",
+      "version": "1.0.0",
+      "files": {
+        ".claude/settings.json#permissions": "sha256:3c4a4280260f0609b8efa992372dd8c1495ade3a43d883d68bf786a607922a78"
+      }
+    },
+    {
+      "id": "git-commits",
+      "version": "0.1.0",
+      "files": {
+        ".claude/rules/git-commits.md": "sha256:802ea92151dd792b6b5d330b82a8a7b8918c00e703deea57d427c78c0ab7c9c9"
+      }
+    },
+    {
+      "id": "git-sur",
+      "version": "1.0.0",
+      "files": {
+        ".claude/settings.json#permissions": "sha256:8aef742d792a8d0b3d8033403102364972e5fe2f013552050c4bc6d39e5f77b2"
+      }
+    },
+    {
+      "id": "pnpm",
+      "version": "1.0.0",
+      "files": {
+        ".claude/settings.json#permissions": "sha256:0bb2fb9d1f106ed3e4c5512e3fe7f1340d9cf014b5e542ae108af44a0bd43bbb"
+      }
+    },
+    {
+      "id": "revue",
+      "version": "0.1.0",
+      "files": {
+        ".claude/skills/revue/SKILL.md": "sha256:747e089d6181529cbd9efa40bac84a729cfbb4ff3dc187dd9dd53a6df765829e"
+      }
+    },
+    {
+      "id": "sync-docs",
+      "version": "0.1.0",
+      "files": {
+        ".claude/skills/sync-docs/SKILL.md": "sha256:3e10efa570a0d515b7df1afaf7b5322357bcbde7fbb86bce01d5fc348b203fdd"
+      }
+    },
+    {
+      "id": "verifier",
+      "version": "0.1.0",
+      "files": {
+        ".claude/skills/verifier/SKILL.md": "sha256:f0d40bfd3851d70578afbabe02b9fb96b7385f09f939b21a7eaae71bb210347e"
+      }
+    }
+  ]
+}
