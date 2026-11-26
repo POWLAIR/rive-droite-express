@@ -37,8 +37,15 @@ function listSessions() {
 }
 
 // ---------- helpers ----------
+// Extra terms to mask, e.g. EXPORT_REDACT="surname,nickname" pnpm export:conversation
+const EXTRA_TERMS = (process.env.EXPORT_REDACT ?? "")
+  .split(",")
+  .map((t) => t.trim())
+  .filter(Boolean)
+  .map((t) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"));
+
 const redact = (s) =>
-  s
+  EXTRA_TERMS.reduce((acc, re) => acc.replace(re, "[masqué]"), s)
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
     .replace(/\b(gh[pousr]_[A-Za-z0-9]{8})[A-Za-z0-9]+/g, "$1…[token]")
     .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, "sk-…[key]");
