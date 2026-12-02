@@ -23,7 +23,12 @@ Un dépôt unique à La Bastide (place Stalingrad), d'où partent tous les cours
 | Moyenne | disque de 6 km | une journée sur Bordeaux | 3 000, dont 600 à l'heure de pointe | 40 |
 | Grande | toute la métropole | une journée de soldes | 9 000, dont 1 800 à l'heure de pointe | 120 |
 
-Les adresses et le réseau routier viennent du dépôt du cours (source et licence encore à confirmer, voir `docs/conception.md`). Les commandes et les coursiers sortent de notre générateur, graine 2026.
+Les adresses et le réseau routier viennent du [dépôt du cours](https://github.com/Alexandre-stoppini/Algo-Comparative-EFREI-2026-2027) (dossier `data/referentiel/`). Les commandes et les coursiers sortent de notre générateur, graine 2026. Les données, téléchargées et générées, restent dans `data/`, qui n'est pas versionné.
+
+### Sources et licences des données
+
+- **Adresses** : Base Adresse Nationale, département de la Gironde, version du 29 octobre 2026, sous [Licence Ouverte 2.0 (Etalab)](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Source : https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-33.csv.gz, réduite à Bordeaux Métropole par le dépôt du cours.
+- **Réseau routier** : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), sous [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Extrait de la Gironde du 29 octobre 2026, préparé par le dépôt du cours. Les disques que nous en découpons sont des bases de données dérivées, sous la même licence ODbL 1.0.
 
 ## Démarrer
 
