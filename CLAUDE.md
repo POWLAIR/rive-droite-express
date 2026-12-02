@@ -2,23 +2,43 @@
 
 Application de livraison en moins de deux heures pour la start-up fictive Rive Droite Express (sujet 2 du rendu 2 d'algorithmie comparative, EFREI Bordeaux). Quatre briques (rattacher l'adresse, attribuer la commande, calculer un temps de trajet, insérer et charger), chacune comparant au moins deux approches par la mesure, avec un ADR par brique.
 
-**Conception complète : @docs/conception.md** — à relire avant toute fonctionnalité. En cas de doute entre le code et la conception, demander.
+**Conception complète : @docs/conception.md** — à relire avant toute fonctionnalité. **`FICHE_DE_CADRAGE.md` fait foi** : en cas d'écart, on corrige les autres fichiers ; si la fiche est ambiguë, ou en cas de doute entre le code et la conception, demander. Vocabulaire : `GLOSSARY.md`.
 
 ## Structure
 
 ```
-<dossier>/   <rôle>
+src/types.ts               types de domaine et interface de chaque brique, partagés
+src/01-address-matching/   brique 1 (Lenny)
+src/02-order-assignment/   brique 2 (Lenny)
+src/03-travel-time/        brique 3 (Paul)
+src/04-route-insertion/    brique 4 (Paul)
+bench/                     générateur de données, banc de mesure et résultats
+tests/                     instances de référence de chaque brique
+adr/                       un ADR par brique, gabarit 0000-template.md
+data/                      données générées, non versionnées
+ressource/                 matériel du cours, lecture seule
+conversations-ia/          exports des sessions IA
 ```
 
 ## Commandes
 
 ```bash
-<commande>   # <ce qu'elle fait> ; la vérification complète doit passer avant tout commit
+pnpm check                         # lint + typecheck + tests ; doit passer avant tout commit
+pnpm generate <graine> <échelle>   # données dans data/<échelle>/ (petite | moyenne | grande)
+docker compose up -d db            # PostgreSQL, seulement pour pg_trgm (brique 1)
+pnpm export:conversation           # rapport de session dans conversations-ia/, après commit et push
 ```
 
 ## Règles non négociables
 
-- <règle métier ou technique qui ne se discute pas>
+- La prédiction s'écrit dans `FICHE_DE_CADRAGE.md` avant toute mesure.
+- Rien n'est commité tant que son responsable ne sait pas l'expliquer sans l'IA.
+- Les heures limites sont une contrainte dure : une tournée qui en rate une est invalide, jamais « un peu moins bonne ».
+- Graine 2026 partout ; aucun aléa sans graine (ni `Math.random()` ni l'heure).
+- Un carrefour injoignable a un temps de trajet `Infinity` ; le banc l'écrit « injoignable » dans ses résultats.
+- Égalités départagées par l'identifiant (après l'heure limite pour les commandes, l'heure de retour pour les coursiers).
+- Temps : entier en secondes depuis minuit du jour simulé, dans le code et le JSON.
+- Ne jamais modifier `ressource/`.
 
 <!-- dogu:claude-md -->
 ## Conventions
@@ -30,4 +50,4 @@ Application de livraison en moins de deux heures pour la start-up fictive Rive D
 
 ## Phase en cours
 
-Phase 1 — Socle : dépôt public, outillage Claude, squelette src/ bench/ tests/ adr/ et fiche de cadrage. Critère de fin : dépôt poussé avec FICHE_DE_CADRAGE.md (ven. 27 nov. 2026).
+Phase 2 — POC : sprint 1 de la fiche (§5) : données du cours, disques, interfaces figées, générateur, instance de référence et première approche par brique. Critère de fin : `generate` + tests de référence verts, POC bout en bout (déc.-janv.).

@@ -44,7 +44,7 @@ En duo, chacun est responsable de deux briques : l'un prend les briques 1 et 2, 
 ## 3. Les données
 
 - D'où elles viennent : notre générateur, dans `bench/`, écrit avec le prompt de notre sujet (`PROMPT_GENERATEUR.md`) ; sa graine : 2026.
-- Si vous partez de données ouvertes : le référentiel des adresses et le réseau routier du dépôt du cours (229 329 adresses ; 46 565 carrefours, 111 288 tronçons orientés dont 110 325 ouverts au vélo cargo) ; licence : ...
+- Si vous partez de données ouvertes : le référentiel des adresses et le réseau routier du dépôt du cours (229 329 adresses ; 46 565 carrefours, 111 288 tronçons orientés dont 110 325 ouverts au vélo cargo) ; licence : inconnue, question ouverte (§7).
 - Paramètres du générateur :
   - fautes dans le nom de la voie seulement, jamais dans le numéro : 20 % des adresses avec une faute, 5 % avec deux (lettre oubliée, en trop ou remplacée, accent oublié) ;
   - adresses tirées uniformément parmi celles du référentiel dans le disque de l'échelle : les commandes viennent d'où les gens habitent ;
@@ -131,10 +131,10 @@ Un ticket est fini quand son test passe, que son responsable l'explique sans l'I
 
 | Ticket | Brique | Qui | Fini quand |
 | --- | --- | --- | --- |
-| Récupérer adresses et réseau routier du dépôt du cours | commun | ... | fichiers lisibles depuis `bench/` |
-| Découper les disques de 2 et 6 km autour du dépôt (plus grande composante connexe) | commun | ... | nombres d'adresses, de carrefours et de couples (voie, commune) reportés dans la fiche |
+| Récupérer adresses et réseau routier du dépôt du cours | commun | Lenny | fichiers lisibles depuis `bench/` |
+| Découper les disques de 2 et 6 km autour du dépôt (plus grande composante connexe) | commun | Paul | nombres d'adresses, de carrefours et de couples (voie, commune) reportés dans la fiche |
 | Figer les interfaces partagées (Address, TravelTime ; `Infinity` pour un point injoignable) | commun | les deux | interfaces commitées, relues par les deux |
-| Générateur à graine fixe (`generate <graine> <échelle>`) | commun | ... | deux lancements, mêmes empreintes sha1 ; volumes et cas limites vérifiés sur la petite échelle |
+| Générateur à graine fixe (`generate <graine> <échelle>`) | commun | Paul | deux lancements, mêmes empreintes sha1 ; volumes et cas limites vérifiés sur la petite échelle |
 | Instance de référence + test + force brute Levenshtein | 1 | Lenny | test de référence vert |
 | Instance de référence + test + file triée simple | 2 | Lenny | test de référence vert |
 | Instance de référence + test + Dijkstra simple | 3 | Paul | test de référence vert |

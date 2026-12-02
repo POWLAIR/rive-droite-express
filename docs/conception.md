@@ -1,6 +1,8 @@
 # Conception — Rive Droite Express
 
 > Sujet 2 du rendu 2 « Algorithmie comparative » (EFREI Bordeaux, M2 Dev Manager Full Stack, 2026-2027). Cahier des charges : `ressource/EFREI_AlgoComparative_CDC2_RiveDroiteExpress.pdf`. Règles communes : `ressource/EFREI_AlgoComparative_Rendu2_Projet_v3.pdf`.
+>
+> **La fiche de cadrage (`FICHE_DE_CADRAGE.md`) fait foi.** Ce document la résume pour le développement ; en cas d'écart, on corrige ce document. Vocabulaire : `GLOSSARY.md`.
 
 ## Vision et périmètre
 
@@ -10,75 +12,172 @@ Question de la fondatrice : « Peut-on promettre deux heures ? À partir de comb
 
 Utilisateur : une équipe de deux étudiants (développement en parallèle) ; le client fictif est la fondatrice, devant un public non technique le 5 mars 2027.
 
+Prédiction (fiche §2) : avec 40 vélos, la promesse tient jusqu'à 160 à 200 commandes par heure, pas aux 600 du pic ; il faudrait 130 à 150 vélos pour le pic. Nos tournées visent + 5 à 10 % de commandes par vélo et par heure face à l'insertion seule.
+
 Principes :
 
 - Chaque brique compare au moins deux approches par la mesure, aux trois échelles ; la décision s'écrit dans un ADR.
 - La prédiction s'écrit dans `FICHE_DE_CADRAGE.md` avant toute mesure.
 - Les choix (approches, prédictions, seuils) sont ceux de l'équipe ; l'IA aide, ne décide pas.
-- Données reproductibles : générateur à graine fixe.
+- Données reproductibles : générateur à graine fixe (2026).
 - Tickets verticaux : chaque brique a un responsable et peut avancer seule.
+- Les algorithmes jouent sur la promesse par la qualité des tournées et des chargements, pas par leur vitesse. Les critères en millisecondes servent l'expérience client : une commande confirmée en moins d'une seconde.
 
 Hors périmètre V1 : créneaux de livraison choisis, pont fermé aux vélos, pluie (ralentissement de 20 %). Ces approfondissements viennent après les quatre briques.
 
+## Le terrain : dépôt unique et échelles en disques
+
+- Un dépôt unique à La Bastide, au carrefour du réseau le plus proche de la place Stalingrad. Tous les coursiers en partent et y reviennent.
+- Chaque échelle est un disque centré sur le dépôt, découpé dans le référentiel et le réseau du cours. On ne garde que la plus grande composante connexe du sous-réseau, et les adresses dont le carrefour le plus proche est dans cette composante.
+
+| Échelle | Territoire | Commandes | Coursiers |
+| --- | --- | --- | --- |
+| Petite | disque de 2 km : une heure de pointe sur un quartier | 600 en une heure | 10 |
+| Moyenne | disque de 6 km : une journée sur Bordeaux | 3 000, dont 600 à l'heure de pointe | 40 |
+| Grande | tout le référentiel : une journée de soldes sur la métropole | 9 000, dont 1 800 à l'heure de pointe | 120 |
+
+Adresses et carrefours des disques de 2 et 6 km : à reporter dans la fiche après le premier découpage. Grande échelle : 229 329 adresses, 46 565 carrefours, 111 288 tronçons orientés dont 110 325 ouverts au vélo cargo.
+
 ## Fonctionnalités
 
-### Brique 1 — Rattacher l'adresse (Retrouver)
+Critères d'acceptation : chaque p95 se mesure aux trois échelles. Le budget d'une commande est d'une seconde, réparti en 50 ms pour la brique 1, 5 ms pour la brique 2, environ 100 appels de 8 ms au plus pour la brique 3, et 50 ms pour la brique 4.
 
-Retrouver l'adresse tapée (fautes comprises) dans le référentiel du cours, p95 < 50 ms. Approches : force brute + Levenshtein, index de trigrammes en mémoire, index PostgreSQL pg_trgm.
+### Brique 1 — Rattacher l'adresse (Retrouver) — Lenny
 
-### Brique 2 — Attribuer la commande (Ordonner et prioriser)
+Rattacher la saisie du client à une adresse du référentiel, fautes comprises, ou dire qu'elle n'existe pas.
 
-Ordonner les commandes par heure limite, puis proposer les cinq coursiers disponibles les plus proches. Approches : tas binaire, file à seaux par quart d'heure, tri ; tas de taille K, quickselect.
+- Critère : p95 < 50 ms par recherche ; au moins 95 % des adresses à 2 fautes ou moins retrouvées ; aucune adresse inexistante rattachée à tort.
+- Règle de rattachement :
+  - normalisation : minuscules, accents retirés, abréviations développées (av → avenue, bd → boulevard), espaces compactés ;
+  - découpe en numéro / voie / commune ;
+  - rattachée si la voie complète (type compris) et la commune sont à une distance de Levenshtein ≤ 2, si le numéro est identique et si un seul candidat a le meilleur score ;
+  - sinon : « adresse non rattachée ».
+- Approches :
+  - A, force brute + Levenshtein sur toutes les adresses (deux lignes au lieu de la matrice, arrêt dès que la distance dépasse 2) ;
+  - B, index de trigrammes en mémoire sur les couples (voie, commune) distincts, 50 meilleurs candidats puis la règle de rattachement ; numéros vérifiés dans une Map (voie, commune) → numéros ;
+  - C, pg_trgm sous PostgreSQL : index GiST sur la même colonne normalisée, `ORDER BY champ <-> $1 LIMIT 50`, plan vérifié par EXPLAIN ANALYZE, repli sur `%` sous GIN si GiST ne sert pas l'ORDER BY.
+- Le banc journalise la longueur des listes parcourues et le nombre de candidats par recherche.
 
-### Brique 3 — Calculer un temps de trajet (Parcourir un réseau)
+### Brique 2 — Attribuer la commande (Ordonner et prioriser) — Lenny
 
-Temps de trajet entre deux points du réseau routier du cours. Approches : matrice, listes d'adjacence ou tableaux compacts ; Dijkstra simple, Dijkstra avec tas, A*.
+Servir d'abord la commande dont l'heure limite est la plus proche, et proposer les cinq coursiers qui seront de retour au dépôt le plus tôt.
 
-### Brique 4 — Insérer et charger (Optimiser sous contrainte)
+- Critère : p95 < 5 ms par commande entrante (mise en file + top 5), hors temps de trajet. Égalités départagées par heure limite puis identifiant pour les commandes, par heure de retour puis identifiant pour les coursiers.
+- La brique 2 n'appelle jamais la brique 3 : l'heure de retour d'un coursier est connue dès que sa tournée est planifiée.
+- Remise en file : une commande que la brique 4 refuse chez les 5 coursiers proposés retourne en file avec son heure limite, et elle est retentée au prochain retour d'un coursier au dépôt. Sa fréquence est journalisée.
+- Approches :
+  - file : A, tas binaire ; B, file à seaux par quart d'heure (8 seaux sur 2 h) ; référence, tri complet de la file à chaque arrivée ;
+  - top 5 : A, tas de taille K ; B, quickselect.
 
-Insérer la commande dans la tournée en cours d'un coursier puis vérifier qu'elle tient dans sa caisse. Approches : insertion au meilleur endroit puis 2-opt, recuit simulé ; glouton par ratio, programmation dynamique, backtracking.
+### Brique 3 — Calculer un temps de trajet (Parcourir un réseau) — Paul
 
-### Générateur de données (`bench/`)
+Donner, à la demande, le temps à vélo cargo entre deux carrefours du réseau.
 
-Commande unique `générer <graine> <échelle>`, JSON dans `data/<échelle>/`. Échelles : petite 600 commandes / 10 coursiers, moyenne 3 000 / 40, grande 9 000 / 120. Cas limites dès la petite échelle : adresse inexistante, deux commandes à la même adresse dans la même minute, commande plus volumineuse que toutes les caisses, deux commandes à la même heure limite.
+- Critère : p95 ≤ 8 ms par appel ; temps rendu exact (égal au temps minimal). Un carrefour injoignable renvoie `Infinity` ; le banc écrit « injoignable », car `JSON.stringify(Infinity)` donne `null`.
+- Les temps dépôt ↔ tout carrefour se calculent une fois au démarrage (un Dijkstra complet sur le graphe, un autre sur le graphe inversé) et se gardent en cache.
+- Approches, sur deux axes :
+  - représentation : matrice d'adjacence, listes d'adjacence, tableaux compacts (CSR) ;
+  - algorithme : Dijkstra simple, Dijkstra avec tas, A* guidé par la distance à vol d'oiseau divisée par la vitesse maximale du réseau (maximum de longueur / temps sur les tronçons vélo). Tous s'arrêtent dès que la cible est fixée.
+- Mesure : p95 sur 10 000 requêtes, plus le nombre de nœuds fixés (déterministe).
+
+### Brique 4 — Insérer et charger (Optimiser sous contrainte) — Paul
+
+Insérer la nouvelle commande dans la tournée en cours d'un coursier sans faire rater d'heure limite, puis, au départ, choisir quoi charger quand la caisse ne peut pas tout prendre.
+
+- Modèle : une tournée = dépôt → livraisons → dépôt. Le coursier part à la première de trois conditions :
+  - (a) sa caisse ne peut plus prendre la commande suivante ;
+  - (b) attendre davantage ferait rater l'heure limite d'une commande déjà chargée ;
+  - (c) 15 minutes ont passé depuis sa première commande chargée.
+- Écart au cahier des charges, assumé : la « tournée en cours » est la tournée en préparation au dépôt, car un colis ne peut pas rejoindre un coursier déjà parti.
+- Critère tournée : toutes les heures limites tenues (contrainte dure) ; durée totale au plus 5 % au-dessus de l'optimum de Held-Karp en moyenne, pire cas reporté ; p95 < 50 ms par commande, hors temps de trajet.
+- Critère chargement :
+  - les commandes urgentes sont chargées d'office, départagées par heure limite puis identifiant ;
+  - le reste se départage au montant, à au moins 95 % du montant optimal en moyenne, pire cas reporté ;
+  - p95 < 50 ms, calculé au départ du coursier, hors du chemin d'une commande ;
+  - une urgente qui ne rentre pas reste en file, et devient un refus quand sa livraison à temps devient impossible ;
+  - une commande plus grosse que toutes les caisses est refusée d'office.
+- Approches tournée : A, insertion au meilleur endroit (testée sur les 5 coursiers proposés) puis 2-opt ; B, recuit simulé sur la tournée du coursier retenu (budget 40 ms, refroidissement 0,995, graine 2026) ; référence, Held-Karp, exact avec des heures limites et candidat pour la production.
+- Approches chargement : A, glouton par ratio montant / volume ; B, programmation dynamique, exacte avec des litres entiers ; référence, backtracking jusqu'à 25 candidats (au-delà « hors budget », la programmation dynamique sert de référence).
+- Le seuil se mesure avec deux configurations : la plus simple (insertion seule, chargement glouton) et celle que retiendra l'ADR.
+
+### Générateur de données (`bench/`) — Paul
+
+Commande unique `pnpm generate <graine> <échelle>`, un fichier JSON par sorte d'objet dans `data/<échelle>/`. Deux lancements avec la même graine donnent les mêmes empreintes sha1. Il n'écrit que des données : ni index ni structure de recherche.
+
+- Graine : 2026.
+- Fautes dans le nom de la voie seulement, jamais dans le numéro : 20 % des adresses avec une faute, 5 % avec deux (lettre oubliée, en trop ou remplacée, accent oublié).
+- Adresses tirées uniformément parmi celles du référentiel dans le disque de l'échelle.
+- Volumes de 2 à 40 L entiers (environ 15 L en moyenne). Montants de 8 à 120 € entiers, tirés uniformément et indépendamment du volume.
+- Caisses de 100, 150 ou 200 L.
+- Profil horaire : 20 % des commandes de la journée à l'heure de pointe, aux échelles moyenne et grande ; la petite échelle est l'heure de pointe elle-même.
+- Cas limites dès la petite échelle :
+  - une adresse inexistante, de deux sortes : un numéro au-delà du dernier de la rue, une voie qui n'existe pas dans la commune ;
+  - deux commandes à la même adresse dans la même minute ;
+  - une commande plus volumineuse que toutes les caisses (plus de 200 L) ;
+  - deux commandes à la même heure limite.
+
+## Mesurer le seuil
+
+- Simulation de la journée (de l'heure de pointe à la petite échelle), avec une horloge simulée indépendante du temps de calcul. Vitesse 15 km/h, remise à la porte 3 min, chargement au dépôt 5 min.
+- Seuil : le débit à partir duquel plus de 1 % des commandes de l'heure la plus chargée sont refusées. Une commande est refusée quand même un départ immédiat, seule dans la caisse, ne tient plus son heure limite.
+- Recherche par dichotomie entre 0,1 × et 1 × le flux nominal, à ± 5 % près.
+- Comptées à part, hors du 1 % : les adresses non rattachées et les commandes « trop loin ».
+- Refus journalisés par tranche de distance au dépôt : 0-3, 3-6, 6-9, 9 km et plus.
+- Deuxième dichotomie : le nombre de coursiers nécessaire au flux de l'heure de pointe de l'échelle moyenne (600 par heure).
 
 ## Architecture technique
 
-- Langage : TypeScript (Node 20+), gestionnaire pnpm, tests Vitest.
+- Langage : TypeScript (Node 20+), gestionnaire pnpm, tests Vitest, lint et format Biome.
 - Base : PostgreSQL via Docker Compose, uniquement pour l'approche pg_trgm de la brique 1.
-- Une brique par dossier `src/<brique>/`, interface commune par brique pour brancher chaque approche, benchmark partagé dans `bench/`.
-- Mesures : p95 aux trois échelles, fichiers de résultats dans `bench/`.
+- Une brique par dossier `src/<nn>-<brique>/`. Les types de domaine et l'interface de chaque brique sont dans `src/types.ts` : chaque approche implémente l'interface de sa brique.
+- Temps : un entier en secondes depuis minuit du jour simulé, dans le code et dans le JSON.
+- Benchmark et générateur partagés dans `bench/`, instances de référence dans `tests/`.
+- Mesures : p95 aux trois échelles, plus les compteurs de chaque brique (listes et candidats, remises en file, nœuds fixés, écart à l'optimum), dans des fichiers de résultats sous `bench/`.
 - Dépôt : structure imposée (README, FICHE_DE_CADRAGE, BACKLOG, src, bench, tests, adr, JOURNAL_IA, conversations-ia).
 
 Voir `adr/0001-typescript-node.md`.
 
 ## Modèle de données
 
-- Commande : identifiant, horodatage, adresse tapée, adresse attendue, heure limite (+2 h), volume en litres, montant en euros (volume et montant tirés à part).
-- Coursier : identifiant, point de départ sur le réseau, capacité de caisse en litres.
-- Adresses et réseau routier : fournis par le dépôt du cours, en lecture seule.
+- Adresse (référentiel, lecture seule) : identifiant d'origine, numéro, voie, commune, carrefour le plus proche.
+- Réseau routier (lecture seule) : carrefours et tronçons orientés, avec longueur, temps et ouverture au vélo cargo.
+- Dépôt : son carrefour.
+- Commande : identifiant, horodatage de passage, saisie, adresse attendue (absente pour une adresse inexistante), heure limite (+2 h), volume en litres, montant en euros (volume et montant tirés à part). Une fois rattachée, elle porte l'adresse retenue et donc son carrefour de livraison.
+- Coursier : identifiant, capacité de caisse en litres. Il part toujours du dépôt.
+- Tournée : le coursier, ses commandes dans l'ordre de livraison, son heure de départ et son heure de retour au dépôt.
 
 ## Parcours
 
-1. Une commande arrive : rattachement de l'adresse (brique 1).
-2. Elle est priorisée par heure limite, cinq coursiers proches proposés (briques 2 et 3).
-3. Elle est insérée dans la tournée d'un coursier, capacité vérifiée (brique 4).
-4. Le banc mesure le p95 et le seuil de commandes par heure où la promesse de deux heures casse.
+1. Une commande arrive : sa saisie est rattachée à une adresse (brique 1), sinon elle est comptée « adresse non rattachée ».
+2. Elle entre dans la file par heure limite ; la brique 2 propose les cinq coursiers de retour au dépôt le plus tôt.
+3. La brique 4 l'insère dans la tournée en cours de l'un d'eux, en s'appuyant sur les temps de trajet de la brique 3. Si aucun ne peut la prendre, elle est remise en file.
+4. Au départ d'un coursier, la brique 4 choisit le chargement.
+5. Le banc mesure les p95 et le seuil de commandes par heure où la promesse de deux heures casse.
 
 ## Sécurité et données
 
-Aucun secret ni donnée réelle dans le dépôt ni dans les conversations IA. Chaque paquet proposé par l'IA se vérifie avant installation. Dépôt public : voir les décisions.
+Aucun secret ni donnée réelle dans le dépôt ni dans les conversations IA. Chaque paquet proposé par l'IA se vérifie avant installation. Les données générées (`data/`) ne sont pas versionnées. Dépôt public : voir les décisions.
 
 ## Outillage Claude
 
-À compléter après `recommend_setup`.
+Installé avec dogu (versions dans `.claude/dogu.lock.json`) :
+
+- `CLAUDE.md` à la racine, qui importe ce document ;
+- rule `.claude/rules/git-commits.md` : identité POWLAIR, Conventional Commits en français, aucune mention d'IA ;
+- skills projet : `verifier` (lance `pnpm check` et rapporte le vrai code retour), `sync-docs` (remet la doc en phase), `revue` (revue d'un changement avant PR), `docker-compose` (PostgreSQL de la brique 1) ;
+- hooks : formatage Biome après chaque édition, garde contre la lecture de secrets ;
+- permissions : lecture `gh` et `git`, scripts `pnpm`, `.env` interdits en lecture, `push --force` interdit.
+
+Skills mattpocock installés au niveau utilisateur, pour la suite : `to-spec` et les tickets par brique, `domain-modeling` (glossaire, ADR), `codebase-design` (interfaces), `tdd`.
+
+Export des conversations : `pnpm export:conversation` écrit un rapport par session dans `conversations-ia/`.
 
 ## Roadmap
 
 | Phase | Nom | Contenu | Critère de fin |
 | --- | --- | --- | --- |
-| 1 | Socle | Dépôt public, outillage Claude, squelette `src/` `bench/` `tests/` `adr/`, fiche de cadrage | Dépôt poussé avec `FICHE_DE_CADRAGE.md` (ven. 27 nov. 2026) |
-| 2 | POC | Générateur, instance de référence par brique, une approche par brique de bout en bout | `générer` + tests de référence verts, POC bout en bout (déc.-janv.) |
+| 1 | Socle (fait) | Dépôt public, outillage Claude, squelette `src/` `bench/` `tests/` `adr/`, fiche de cadrage | Dépôt poussé avec `FICHE_DE_CADRAGE.md` (ven. 27 nov. 2026) |
+| 2 | POC | Sprint 1 de la fiche : données du cours, disques, interfaces figées, générateur, instance de référence et première approche par brique | `generate` + tests de référence verts, POC bout en bout (déc.-janv.) |
 | 3 | Briques 1 et 2 | Deuxième approche, mesures, ADR | ADR 1 et 2 signés (lun. 8 fév. 2027) |
 | 4 | Briques 3 et 4 | Idem, application assemblée et mesurée | ADR 3 et 4, seuil de commandes par heure mesuré (mar. 9 fév. 2027) |
 | 5 | Rendu et pitch | Documentation, journal IA, conversations-ia | Dernier commit (lun. 1er mars 2027, 23h59) |
@@ -89,20 +188,28 @@ Une phase démarre quand le critère de la précédente est rempli.
 
 | Risque | Parade |
 | --- | --- |
-| Blocage entre les deux équipiers | Une brique = un responsable, interfaces figées dès le sprint 1 |
-| Mesures non rejouables | Graine fixe, mêmes machine et commandes dans le README |
-| Référentiel d'adresses et réseau routier du cours absents du dépôt | Les récupérer dans le dépôt du cours avant le POC |
+| Blocage entre les deux équipiers | Une brique = un responsable, interfaces figées dès le sprint 1 dans `src/types.ts` |
+| Mesures non rejouables | Graine 2026, horloge simulée, mêmes machine et commandes dans le README |
+| Référentiel d'adresses et réseau routier du cours absents du dépôt | Les récupérer dans le dépôt du cours avant le POC ; ne pas les versionner tant que leur licence est inconnue |
+| Lecture de la « tournée en cours » ou échelles en disques refusées par l'enseignant | Le modèle de départ et le découpage restent isolés (brique 4, découpage), pour pouvoir changer sans toucher aux autres briques |
 
 Décisions prises :
 
 - TypeScript + Node + PostgreSQL (Docker), voir ADR 0001.
 - Dépôt public sous le compte GitHub POWLAIR, `ressource/` inclus à la demande de l'utilisateur.
-- Équipe de deux : Lenny JEAN-BAPTISTE prend les briques 1 et 2, Paul CLAVERIE les briques 3 et 4.
+- Équipe de deux : Lenny JEAN-BAPTISTE prend les briques 1 et 2, Paul CLAVERIE les briques 3 et 4. Tickets communs : données du cours à Lenny ; générateur et découpage des disques à Paul ; interfaces aux deux.
+- Dépôt unique à La Bastide (place Stalingrad) ; échelles en disques de 2 km, 6 km et toute la métropole, réduits à la plus grande composante connexe.
+- Seuil mesuré par simulation à horloge simulée et dichotomie, à 1 % de refus.
+- Temps en secondes depuis minuit du jour simulé ; ADR dans `adr/` seulement.
 
-Questions ouvertes :
+Questions ouvertes (fiche §7) :
 
 - [ ] Où est le dépôt du cours (adresses, réseau) ?
+- [ ] Sous quelle licence sont les données du cours ?
+- [ ] Notre lecture de la « tournée en cours » (la tournée en préparation au dépôt) est-elle acceptée ?
+- [ ] Nos échelles en disques autour du dépôt sont-elles acceptées ?
 
 ## Références
 
-- `ressource/FICHE_DE_CADRAGE.md`, `ressource/PROMPT_GENERATEUR.md`
+- `FICHE_DE_CADRAGE.md` (racine) : la référence de l'équipe.
+- `ressource/PROMPT_GENERATEUR.md` : prompt du cours pour le générateur ; `ressource/FICHE_DE_CADRAGE.md` : gabarit vierge de la fiche.
