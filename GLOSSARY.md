@@ -92,8 +92,8 @@ Se dit d'un carrefour qu'aucun chemin ne relie au carrefour de départ ; son tem
 **Nœud fixé** :
 Carrefour dont l'algorithme de plus court chemin connaît déjà le temps définitif. Leur nombre mesure le travail d'une requête.
 
-**Plus grande composante connexe** :
-Le plus grand ensemble de carrefours reliés entre eux dans un disque. On ne garde qu'elle, et les adresses dont le carrefour le plus proche en fait partie.
+**Plus grande composante fortement connexe** :
+Le plus grand ensemble de carrefours d'un disque qui se joignent tous, dans les deux sens, par des tronçons ouverts au vélo cargo. On ne garde qu'elle, et les adresses dont le carrefour le plus proche en fait partie.
 
 ## Mesure
 

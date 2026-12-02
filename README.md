@@ -15,7 +15,7 @@ Question du client : peut-on promettre deux heures, et à partir de combien de c
 
 ## Les trois échelles
 
-Un dépôt unique à La Bastide (place Stalingrad), d'où partent tous les coursiers. Chaque échelle est un disque centré sur le dépôt, réduit à la plus grande composante connexe du réseau.
+Un dépôt unique à La Bastide (place Stalingrad), d'où partent tous les coursiers. Chaque échelle est un disque centré sur le dépôt, réduit à la plus grande composante fortement connexe du réseau.
 
 | Échelle | Territoire | Représente | Commandes | Coursiers |
 | --- | --- | --- | --- | --- |

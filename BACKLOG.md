@@ -16,7 +16,7 @@ Recopié de la fiche de cadrage §5, qui fait foi.
 | Ticket | Brique | Qui | Fini quand |
 | --- | --- | --- | --- |
 | Récupérer adresses et réseau routier du dépôt du cours | commun | Lenny | fichiers lisibles depuis `bench/` |
-| Découper les disques de 2 et 6 km autour du dépôt (plus grande composante connexe) | commun | Paul | nombres d'adresses, de carrefours et de couples (voie, commune) reportés dans la fiche |
+| Découper les disques de 2 et 6 km autour du dépôt (plus grande composante fortement connexe) | commun | Paul | nombres d'adresses, de carrefours et de couples (voie, commune) reportés dans la fiche |
 | Figer les interfaces partagées (Address, TravelTime ; `Infinity` pour un point injoignable) | commun | les deux | interfaces commitées, relues par les deux |
 | Générateur à graine fixe (`generate <graine> <échelle>`) | commun | Paul | deux lancements, mêmes empreintes sha1 ; volumes et cas limites vérifiés sur la petite échelle |
 | Instance de référence + test + force brute Levenshtein | 1 | Lenny | test de référence vert |
