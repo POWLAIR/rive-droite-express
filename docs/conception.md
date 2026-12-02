@@ -170,6 +170,10 @@ Installé avec dogu (versions dans `.claude/dogu.lock.json`) :
 
 Skills mattpocock installés au niveau utilisateur, pour la suite : `to-spec` et les tickets par brique, `domain-modeling` (glossaire, ADR), `codebase-design` (interfaces), `tdd`.
 
+- `setup-matt-pocock-skills` a configuré ces skills pour le dépôt : la configuration vit dans `docs/agents/` (`issue-tracker.md` pour les issues GitHub via `gh` et le compte POWLAIR, `triage-labels.md`, `domain.md` pour `GLOSSARY.md` et `adr/`), et le bloc « Agent skills » de `CLAUDE.md` y renvoie ;
+- `to-spec` (une spec par brique ou par ticket commun) et `to-tickets` (découpage en issues) ne se lancent qu'à la main ;
+- étiquettes de tri créées sur le dépôt GitHub : `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
+
 Export des conversations : `pnpm export:conversation` écrit un rapport par session dans `conversations-ia/`.
 
 ## Roadmap

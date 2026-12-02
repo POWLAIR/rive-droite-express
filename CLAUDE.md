@@ -51,3 +51,17 @@ pnpm export:conversation           # rapport de session dans conversations-ia/, 
 ## Phase en cours
 
 Phase 2 — POC : sprint 1 de la fiche (§5) : données du cours, disques, interfaces figées, générateur, instance de référence et première approche par brique. Critère de fin : `generate` + tests de référence verts, POC bout en bout (déc.-janv.).
+
+## Agent skills
+
+### Issue tracker
+
+Issues GitHub de `POWLAIR/rive-droite-express`, via le CLI `gh` (compte POWLAIR). Voir `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Les cinq étiquettes par défaut : `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Voir `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Un seul contexte : `GLOSSARY.md` et `adr/` à la racine. Voir `docs/agents/domain.md`.
