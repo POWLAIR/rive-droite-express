@@ -50,7 +50,7 @@ pnpm export:conversation           # rapport de session dans conversations-ia/, 
 
 ## Phase en cours
 
-Phase 2 — POC : sprint 1 de la fiche (§5) : données du cours, disques, interfaces figées, générateur, instance de référence et première approche par brique. Critère de fin : `generate` + tests de référence verts, POC bout en bout (déc.-janv.).
+Phase 2 — POC : sprint 1 de la fiche (§5) : données du cours, disques, interfaces figées, générateur, instance de référence et première approche par brique. Critère de fin : `generate` + tests de référence verts, POC bout en bout à la petite échelle (déc.-janv.).
 
 ## Agent skills
 

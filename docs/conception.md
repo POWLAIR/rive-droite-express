@@ -28,7 +28,7 @@ Hors périmètre V1 : créneaux de livraison choisis, pont fermé aux vélos, pl
 ## Le terrain : dépôt unique et échelles en disques
 
 - Un dépôt unique à La Bastide, au carrefour du réseau le plus proche de la place Stalingrad. Tous les coursiers en partent et y reviennent.
-- Chaque échelle est un disque centré sur le dépôt, découpé dans le référentiel et le réseau du cours. On ne garde que la plus grande composante connexe du sous-réseau, et les adresses dont le carrefour le plus proche est dans cette composante.
+- Chaque échelle est un disque centré sur le dépôt, découpé dans le référentiel et le réseau du cours. On ne garde que la plus grande composante fortement connexe du sous-réseau des tronçons ouverts au vélo cargo, et les adresses dont le carrefour le plus proche est dans cette composante. La grande échelle est réduite de la même façon ; disques et tranches de distance se mesurent à vol d'oiseau depuis le carrefour du dépôt.
 
 | Échelle | Territoire | Commandes | Coursiers |
 | --- | --- | --- | --- |
@@ -181,7 +181,7 @@ Export des conversations : `pnpm export:conversation` écrit un rapport par sess
 | Phase | Nom | Contenu | Critère de fin |
 | --- | --- | --- | --- |
 | 1 | Socle (fait) | Dépôt public, outillage Claude, squelette `src/` `bench/` `tests/` `adr/`, fiche de cadrage | Dépôt poussé avec `FICHE_DE_CADRAGE.md` (ven. 27 nov. 2026) |
-| 2 | POC | Sprint 1 de la fiche : données du cours, disques, interfaces figées, générateur, instance de référence et première approche par brique | `generate` + tests de référence verts, POC bout en bout (déc.-janv.) |
+| 2 | POC | Sprint 1 de la fiche : données du cours, disques, interfaces figées, générateur, instance de référence et première approche par brique | `generate` + tests de référence verts, POC bout en bout à la petite échelle (déc.-janv.) |
 | 3 | Briques 1 et 2 | Deuxième approche, mesures, ADR | ADR 1 et 2 signés (lun. 8 fév. 2027) |
 | 4 | Briques 3 et 4 | Idem, application assemblée et mesurée | ADR 3 et 4, seuil de commandes par heure mesuré (mar. 9 fév. 2027) |
 | 5 | Rendu et pitch | Documentation, journal IA, conversations-ia | Dernier commit (lun. 1er mars 2027, 23h59) |
@@ -202,9 +202,24 @@ Décisions prises :
 - TypeScript + Node + PostgreSQL (Docker), voir ADR 0001.
 - Dépôt public sous le compte GitHub POWLAIR, `ressource/` inclus à la demande de l'utilisateur.
 - Équipe de deux : Lenny JEAN-BAPTISTE prend les briques 1 et 2, Paul CLAVERIE les briques 3 et 4. Tickets communs : données du cours à Lenny ; générateur et découpage des disques à Paul ; interfaces aux deux.
-- Dépôt unique à La Bastide (place Stalingrad) ; échelles en disques de 2 km, 6 km et toute la métropole, réduits à la plus grande composante connexe.
+- Dépôt unique à La Bastide (place Stalingrad) ; échelles en disques de 2 km, 6 km et toute la métropole, réduits à la plus grande composante fortement connexe.
 - Seuil mesuré par simulation à horloge simulée et dichotomie, à 1 % de refus.
 - Temps en secondes depuis minuit du jour simulé ; ADR dans `adr/` seulement.
+- Composante fortement connexe sur les tronçons vélo, aux trois échelles : aucun carrefour des données n'est injoignable, `Infinity` n'apparaît que dans l'instance de référence de la brique 3.
+- Identifiants : commandes et coursiers en entiers séquentiels du générateur ; carrefours en entiers denses de 0 à V − 1, réindexés au chargement, avec la correspondance vers l'identifiant d'origine ; adresses sous l'identifiant d'origine du cours (chaîne). Égalités départagées par comparaison numérique.
+- Générateur : volumes selon une loi triangulaire (2, mode 3, 40) arrondie, 15 L de moyenne, la commande de plus de 200 L injectée hors de cette loi ; journée de 8 h à 20 h, 80 % des commandes réparties également sur les 11 heures hors heure de pointe, arrivées uniformes à la seconde ; saisie « numéro voie, commune », sans abréviation ; 1 % d'adresses inexistantes, moitié de chaque sorte, au moins une de chaque ; un exemplaire de chacun des trois autres cas limites ; caisses tirées à graine selon l'indice du coursier.
+- Temps de trajet : champ temps des tronçons du réseau du cours ; 15 km/h seulement pour le coin de table et en repli.
+- Simulation : à l'arrivée, seule la nouvelle commande est tentée ; au retour d'un coursier, toute la file est retentée dans l'ordre des heures limites. La simulation continue après 20 h jusqu'à la dernière livraison ou le dernier refus.
+- Seuil : le 1 % porte sur les commandes passées pendant l'heure la plus chargée ; un refus se constate à chaque événement ; « trop loin » quand trajet dépôt → adresse + 5 min de chargement + 3 min de remise dépasse 2 h, jugé à l'arrivée ; flux réduit par un tirage u à graine (jeux emboîtés) ; « au-delà du flux nominal » si 1 × tient ; deuxième dichotomie sur un entier entre 40 et 300 coursiers.
+- Brique 3 : un seul point d'entrée testé (temps de trajet et nœuds fixés, cache du dépôt compris) ; requêtes du critère entre carrefours à moins de 3 km, jeu uniforme en pire cas ; 500 requêtes pour les variantes au-delà de 100 ms ; matrice « hors mémoire » à la grande échelle.
+- Brique 4 : départ au plus tôt = le plus tard entre maintenant et le retour du coursier, plus 5 min de chargement ; (a) quand une commande proposée ne rentre pas ; (c) à partir de la première commande insérée ; deux points d'entrée testés (tournée, chargement), temps de trajet injectés sous forme d'une table.
+- Brique 4, chargement : une commande est urgente si, chargée au prochain départ possible d'un autre coursier (retour prévu le plus tôt + 5 min), elle arriverait après son heure limite, même seule. Le chargement choisit au retour d'un coursier en régime saturé (volume de la file au-delà de la place restante) : commandes déjà insérées gardées d'office, urgentes d'office, le reste au montant, puis l'approche de tournée ordonne le lot. Si le lot rate une heure limite : retrait des non-urgentes par montant croissant, puis de l'urgente à l'heure limite la plus tardive (départage par identifiant) ; les retirées retournent en file.
+- Brique 4, tournée : coursier choisi par l'insertion au meilleur endroit sur les 5 proposés (durée ajoutée la plus faible, départage par identifiant), puis l'approche réordonne la seule tournée retenue. Prédiction Held-Karp réécrite avant toute mesure : il sort des 50 ms vers 14 à 15 arrêts sur ce seul coursier (au lieu de 12 à 13 sur les 5). Limite pour l'ADR 4 : pas de rattrapage par réordonnancement d'une commande refusée par l'insertion.
+- Brique 4, banc : tournées au départ dans la simulation moyenne au flux nominal, et tournées synthétiques de 5 à 15 arrêts pour la courbe ; chargements en régime saturé dans la simulation grande au flux nominal.
+- Générateur : `data/<échelle>/` contient le découpage du disque, les objets générés et un `manifest.json` (graine, échelle, version, sha1 de chaque fichier sauf lui-même), que compare le critère des empreintes. Caisse par (graine, indice du coursier) et tirage u par (graine, identifiant de la commande) en fonctions partagées.
+- Simulation : rattachement calculé une fois avant la journée, avec la brique 1 retenue ; une commande rattachée à tort est livrée à l'adresse rattachée et comptée à part ; le p95 de la brique 1 reste dans son propre banc. Test : une petite journée déterministe (2 coursiers, 8 commandes, table de temps à la main, configuration la plus simple).
+- Instances de référence des briques 3 et 4 : nombres fixés par le premier ticket de chaque brique, sorties attendues calculées à la main et justifiées dans un commentaire du test.
+- Sept specs, chacune sur la brique entière : données du cours (Lenny), disques et générateur (Paul), simulation et seuil (Lenny, à confirmer), une par brique. Les décisions des briques 1 et 2 attendent l'accord de Lenny (fiche §4, « À valider par Lenny »).
 
 Questions ouvertes (fiche §7) :
 
