@@ -219,7 +219,9 @@ Décisions prises :
 - Générateur : `data/<échelle>/` contient le découpage du disque, les objets générés et un `manifest.json` (graine, échelle, version, sha1 de chaque fichier sauf lui-même), que compare le critère des empreintes. Caisse par (graine, indice du coursier) et tirage u par (graine, identifiant de la commande) en fonctions partagées.
 - Simulation : rattachement calculé une fois avant la journée, avec la brique 1 retenue ; une commande rattachée à tort est livrée à l'adresse rattachée et comptée à part ; le p95 de la brique 1 reste dans son propre banc. Test : une petite journée déterministe (2 coursiers, 8 commandes, table de temps à la main, configuration la plus simple).
 - Instances de référence des briques 3 et 4 : nombres fixés par le premier ticket de chaque brique, sorties attendues calculées à la main et justifiées dans un commentaire du test.
-- Sept specs, chacune sur la brique entière : données du cours (Lenny), disques et générateur (Paul), simulation et seuil (Lenny, à confirmer), une par brique. Les décisions des briques 1 et 2 attendent l'accord de Lenny (fiche §4, « À valider par Lenny »).
+- Brique 1 (validé par Lenny) : score = somme des distances de la voie et de la commune, chacune ≤ 2, égalité au meilleur score → non rattachée ; numéro identique = numéro et suffixe (bis, ter) identiques, hypothèse à revoir avec les données ; une dixième saisie abrégée dans l'instance de référence ; un seul point d'entrée testé, la recherche, asynchrone pour les trois approches, index hors du p95, résultat portant ses compteurs.
+- Brique 2 (validé par Lenny) : deux points d'entrée testés, la file et la sélection des K coursiers, par la même instance de référence.
+- Sept specs, chacune sur la brique entière : données du cours (Lenny), disques et générateur (Paul), simulation et seuil (Lenny, avec le test de la petite journée), une par brique.
 
 Questions ouvertes (fiche §7) :
 
