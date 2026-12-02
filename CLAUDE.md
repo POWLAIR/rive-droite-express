@@ -37,7 +37,7 @@ pnpm export:conversation           # rapport de session dans conversations-ia/, 
 - Graine 2026 partout ; aucun aléa sans graine (ni `Math.random()` ni l'heure).
 - Un carrefour injoignable a un temps de trajet `Infinity` ; le banc l'écrit « injoignable » dans ses résultats.
 - Égalités départagées par l'identifiant (après l'heure limite pour les commandes, l'heure de retour pour les coursiers).
-- Temps : entier en secondes depuis minuit du jour simulé, dans le code et le JSON.
+- Temps : entier en secondes depuis minuit du jour simulé, dans le code et le JSON. La brique 3 calcule en millisecondes en interne, et rend des secondes entières.
 - Ne jamais modifier `ressource/`.
 
 <!-- dogu:claude-md -->

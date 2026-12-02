@@ -34,7 +34,7 @@ _Éviter_ : tournée en route, arrêts restants
 Moment où un coursier quitte le dépôt. Il part à la première de trois conditions : sa caisse ne peut plus prendre la commande suivante ; attendre davantage ferait rater l'heure limite d'une commande déjà chargée ; 15 minutes ont passé depuis sa première commande chargée.
 
 **Chargement** :
-Choix, au départ, des commandes qui montent dans la caisse quand elle ne peut pas tout prendre.
+Choix, au retour d'un coursier, des commandes qui monteront dans sa caisse à son départ suivant, quand elle ne peut pas tout prendre.
 
 **Commande urgente** :
 Commande qui ne tiendrait pas son heure limite avec un départ de plus. Elle est chargée d'office.
