@@ -27,8 +27,9 @@ Hors périmètre V1 : créneaux de livraison choisis, pont fermé aux vélos, pl
 
 ## Le terrain : dépôt unique et échelles en disques
 
-- Un dépôt unique à La Bastide, au carrefour du réseau le plus proche de la place Stalingrad. Tous les coursiers en partent et y reviennent.
-- Chaque échelle est un disque centré sur le dépôt, découpé dans le référentiel et le réseau du cours. On ne garde que la plus grande composante fortement connexe du sous-réseau des tronçons ouverts au vélo cargo, et les adresses dont le carrefour le plus proche est dans cette composante. La grande échelle est réduite de la même façon ; disques et tranches de distance se mesurent à vol d'oiseau depuis le carrefour du dépôt.
+- Un dépôt unique à La Bastide, près de la place Stalingrad : le carrefour d'identifiant d'origine 21875 (44.840753, -0.559523), le plus proche du centroïde des 27 adresses BAN de la place, parmi ceux de la plus grande composante fortement connexe de la grande échelle. Tous les coursiers en partent et y reviennent.
+- Chaque échelle est un disque centré sur le dépôt, découpé dans le référentiel et le réseau du cours. Un carrefour est dans le disque par sa propre position ; un tronçon est gardé si ses deux bouts y sont et s'il est ouvert au vélo cargo ; on ne garde que la plus grande composante fortement connexe de ces tronçons. Une adresse est gardée si elle est dans le disque et si son carrefour le plus proche (calculé par le découpage, parmi tous les carrefours du disque) est dans la composante. La grande échelle est réduite de la même façon.
+- Une seule fonction de distance : la projection équirectangulaire locale centrée sur le dépôt, en mètres. Elle sert aux disques, au carrefour le plus proche, aux tranches de distance et à l'heuristique d'A*.
 
 | Échelle | Territoire | Commandes | Coursiers |
 | --- | --- | --- | --- |
@@ -36,7 +37,7 @@ Hors périmètre V1 : créneaux de livraison choisis, pont fermé aux vélos, pl
 | Moyenne | disque de 6 km : une journée sur Bordeaux | 3 000, dont 600 à l'heure de pointe | 40 |
 | Grande | tout le référentiel : une journée de soldes sur la métropole | 9 000, dont 1 800 à l'heure de pointe | 120 |
 
-Adresses et carrefours des disques de 2 et 6 km : à reporter dans la fiche après le premier découpage. Grande échelle : 229 329 adresses, 46 565 carrefours, 111 288 tronçons orientés dont 110 325 ouverts au vélo cargo.
+Adresses et carrefours des disques de 2 et 6 km : à reporter dans la fiche après le premier découpage. Grande échelle : 229 329 adresses, 46 565 carrefours, 111 288 tronçons orientés dont 110 325 ouverts au vélo cargo ; 45 590 carrefours dans la plus grande composante fortement connexe des tronçons vélo.
 
 ## Fonctionnalités
 
@@ -73,12 +74,14 @@ Servir d'abord la commande dont l'heure limite est la plus proche, et proposer l
 
 Donner, à la demande, le temps à vélo cargo entre deux carrefours du réseau.
 
-- Critère : p95 ≤ 8 ms par appel ; temps rendu exact (égal au temps minimal). Un carrefour injoignable renvoie `Infinity` ; le banc écrit « injoignable », car `JSON.stringify(Infinity)` donne `null`.
+- Temps d'un tronçon : le réseau du cours n'a pas de champ temps, donc `max(1, arrondi(mètres ÷ 15 km/h))` en secondes entières, calculé une fois au chargement. La vitesse est uniforme dans les vraies données.
+- Critère : p95 ≤ 8 ms par appel ; temps rendu exact (égal au temps minimal, une égalité d'entiers puisqu'un trajet est une somme d'entiers). Un carrefour injoignable renvoie `Infinity` ; le banc écrit « injoignable », car `JSON.stringify(Infinity)` donne `null`.
 - Les temps dépôt ↔ tout carrefour se calculent une fois au démarrage (un Dijkstra complet sur le graphe, un autre sur le graphe inversé) et se gardent en cache.
 - Approches, sur deux axes :
   - représentation : matrice d'adjacence, listes d'adjacence, tableaux compacts (CSR) ;
-  - algorithme : Dijkstra simple, Dijkstra avec tas, A* guidé par la distance à vol d'oiseau divisée par la vitesse maximale du réseau (maximum de longueur / temps sur les tronçons vélo). Tous s'arrêtent dès que la cible est fixée.
-- Mesure : p95 sur 10 000 requêtes, plus le nombre de nœuds fixés (déterministe).
+  - algorithme : Dijkstra simple, Dijkstra avec tas, A* guidé par la distance à vol d'oiseau divisée par la vitesse maximale du réseau (vmax = maximum, sur les tronçons vélo, de distance à vol d'oiseau (départ, arrivée) / temps arrondi, avec la fonction de distance du projet ; un test vérifie que l'heuristique reste admissible). Tous s'arrêtent dès que la cible est fixée.
+- Mesure : p95 sur 10 000 requêtes, plus le nombre de nœuds fixés (déterministe). Une requête servie par le cache du dépôt compte 0 nœud fixé ; le coût du cache se reporte à part (temps au démarrage, V nœuds fixés par sens).
+- Le piège de la piste rapide ne vit que dans l'instance de référence (vitesse uniforme dans les vraies données) ; celui de la Garonne loin d'un pont reste réel.
 
 ### Brique 4 — Insérer et charger (Optimiser sous contrainte) — Paul
 
@@ -88,6 +91,7 @@ Insérer la nouvelle commande dans la tournée en cours d'un coursier sans faire
   - (a) sa caisse ne peut plus prendre la commande suivante ;
   - (b) attendre davantage ferait rater l'heure limite d'une commande déjà chargée ;
   - (c) 15 minutes ont passé depuis sa première commande chargée.
+- La règle de départ appartient à la brique 4, et la simulation l'appelle : pour une tournée en préparation, la brique 4 donne l'heure de départ prévue (la plus tôt entre (b) et (c)) et signale (a) quand une commande proposée ne rentre pas. La simulation planifie l'événement de départ. Interface à confirmer par Lenny.
 - Écart au cahier des charges, assumé : la « tournée en cours » est la tournée en préparation au dépôt, car un colis ne peut pas rejoindre un coursier déjà parti.
 - Critère tournée : toutes les heures limites tenues (contrainte dure) ; durée totale au plus 5 % au-dessus de l'optimum de Held-Karp en moyenne, pire cas reporté ; p95 < 50 ms par commande, hors temps de trajet.
 - Critère chargement :
@@ -96,7 +100,7 @@ Insérer la nouvelle commande dans la tournée en cours d'un coursier sans faire
   - p95 < 50 ms, calculé au départ du coursier, hors du chemin d'une commande ;
   - une urgente qui ne rentre pas reste en file, et devient un refus quand sa livraison à temps devient impossible ;
   - une commande plus grosse que toutes les caisses est refusée d'office.
-- Approches tournée : A, insertion au meilleur endroit (testée sur les 5 coursiers proposés) puis 2-opt ; B, recuit simulé sur la tournée du coursier retenu (budget 40 ms, refroidissement 0,995, graine 2026) ; référence, Held-Karp, exact avec des heures limites et candidat pour la production.
+- Approches tournée : A, insertion au meilleur endroit (testée sur les 5 coursiers proposés) puis 2-opt ; B, recuit simulé sur la tournée du coursier retenu (nombre d'itérations fixe, calibré une fois pour tenir environ 40 ms à 10 arrêts sur la machine de référence puis écrit dans la fiche ; refroidissement 0,995, graine 2026) ; référence, Held-Karp, exact avec des heures limites et candidat pour la production.
 - Approches chargement : A, glouton par ratio montant / volume ; B, programmation dynamique, exacte avec des litres entiers ; référence, backtracking jusqu'à 25 candidats (au-delà « hors budget », la programmation dynamique sert de référence).
 - Le seuil se mesure avec deux configurations : la plus simple (insertion seule, chargement glouton) et celle que retiendra l'ADR.
 
@@ -108,13 +112,14 @@ Commande unique `pnpm generate <graine> <échelle>`, un fichier JSON par sorte d
 - Fautes dans le nom de la voie seulement, jamais dans le numéro : 20 % des adresses avec une faute, 5 % avec deux (lettre oubliée, en trop ou remplacée, accent oublié).
 - Adresses tirées uniformément parmi celles du référentiel dans le disque de l'échelle.
 - Volumes de 2 à 40 L entiers (environ 15 L en moyenne). Montants de 8 à 120 € entiers, tirés uniformément et indépendamment du volume.
-- Caisses de 100, 150 ou 200 L.
-- Profil horaire : 20 % des commandes de la journée à l'heure de pointe, aux échelles moyenne et grande ; la petite échelle est l'heure de pointe elle-même.
-- Cas limites dès la petite échelle :
-  - une adresse inexistante, de deux sortes : un numéro au-delà du dernier de la rue, une voie qui n'existe pas dans la commune ;
+- Caisses de 100, 150 ou 200 L, équiprobables.
+- Profil horaire : 20 % des commandes de la journée à l'heure de pointe, aux échelles moyenne et grande ; la petite échelle est l'heure de pointe elle-même. Les autres heures ont des effectifs fixes à une unité près, le reste allant aux premières heures (moyenne : 219 à 8 h et 9 h, 218 ensuite ; grande : 655 de 8 h à 13 h, 654 ensuite).
+- Cas limites dès la petite échelle, comptés dans les 600, 3 000 et 9 000 commandes :
+  - une adresse inexistante, de deux sortes : un numéro trop grand (le dernier de la rue plus un tirage entre 10 et 200), une voie prise dans une autre commune, absente de celle de la commande et à plus de 2 de Levenshtein de toutes ses voies, sans faute ;
   - deux commandes à la même adresse dans la même minute ;
-  - une commande plus volumineuse que toutes les caisses (plus de 200 L) ;
+  - une commande plus volumineuse que toutes les caisses : 250 L ;
   - deux commandes à la même heure limite.
+- Un seul point d'entrée testé : construire une échelle à partir d'un référentiel, d'un réseau et d'une graine, sur un mini référentiel et un mini réseau écrits à la main (dont un carrefour hors de la composante et un hors du disque). Les tests de `pnpm check` ne dépendent pas des données du cours.
 
 ## Mesurer le seuil
 
@@ -194,7 +199,7 @@ Une phase démarre quand le critère de la précédente est rempli.
 | --- | --- |
 | Blocage entre les deux équipiers | Une brique = un responsable, interfaces figées dès le sprint 1 dans `src/types.ts` |
 | Mesures non rejouables | Graine 2026, horloge simulée, mêmes machine et commandes dans le README |
-| Référentiel d'adresses et réseau routier du cours absents du dépôt | Les récupérer dans le dépôt du cours avant le POC ; ne pas les versionner tant que leur licence est inconnue |
+| Référentiel d'adresses et réseau routier du cours absents du dépôt | Les récupérer dans le dépôt du cours avant le POC (spec de Lenny) ; `data/` reste non versionné ; les tests tournent sur un mini référentiel écrit à la main |
 | Lecture de la « tournée en cours » ou échelles en disques refusées par l'enseignant | Le modèle de départ et le découpage restent isolés (brique 4, découpage), pour pouvoir changer sans toucher aux autres briques |
 
 Décisions prises :
@@ -207,8 +212,15 @@ Décisions prises :
 - Temps en secondes depuis minuit du jour simulé ; ADR dans `adr/` seulement.
 - Composante fortement connexe sur les tronçons vélo, aux trois échelles : aucun carrefour des données n'est injoignable, `Infinity` n'apparaît que dans l'instance de référence de la brique 3.
 - Identifiants : commandes et coursiers en entiers séquentiels du générateur ; carrefours en entiers denses de 0 à V − 1, réindexés au chargement, avec la correspondance vers l'identifiant d'origine ; adresses sous l'identifiant d'origine du cours (chaîne). Égalités départagées par comparaison numérique.
-- Générateur : volumes selon une loi triangulaire (2, mode 3, 40) arrondie, 15 L de moyenne, la commande de plus de 200 L injectée hors de cette loi ; journée de 8 h à 20 h, 80 % des commandes réparties également sur les 11 heures hors heure de pointe, arrivées uniformes à la seconde ; saisie « numéro voie, commune », sans abréviation ; 1 % d'adresses inexistantes, moitié de chaque sorte, au moins une de chaque ; un exemplaire de chacun des trois autres cas limites ; caisses tirées à graine selon l'indice du coursier.
-- Temps de trajet : champ temps des tronçons du réseau du cours ; 15 km/h seulement pour le coin de table et en repli.
+- Générateur : volumes selon une loi triangulaire (2, mode 3, 40) arrondie, 15 L de moyenne, la commande de 250 L injectée hors de cette loi ; journée de 8 h à 20 h, 80 % des commandes réparties sur les 11 heures hors heure de pointe en effectifs fixes à une unité près, arrivées uniformes à la seconde ; saisie « numéro voie, commune », sans abréviation ; 1 % d'adresses inexistantes, moitié de chaque sorte, au moins une de chaque ; un exemplaire de chacun des trois autres cas limites ; caisses tirées à graine selon l'indice du coursier.
+- Temps de trajet : le réseau du cours n'a pas de champ temps, le repli à 15 km/h s'applique à tous les tronçons : `max(1, arrondi(mètres ÷ 15 km/h))` secondes entières par tronçon, calculées une fois au chargement ; un trajet est une somme d'entiers, « exact » veut dire une égalité d'entiers.
+- Données du cours : https://github.com/Alexandre-stoppini/Algo-Comparative-EFREI-2026-2027, `data/referentiel/` ; BAN sous Licence Ouverte 2.0, réseau OpenStreetMap sous ODbL 1.0 (lus dans `LICENCE_BAN.txt` et `graphe/LICENCE_OSM.txt`) ; attribution dans le README ; `data/` reste non versionné.
+- Distance : une seule fonction pour tout le projet, la projection équirectangulaire locale centrée sur le dépôt, en mètres (disques, carrefour le plus proche, tranches de distance, heuristique d'A*).
+- Dépôt : carrefour d'identifiant d'origine 21875 (44.840753, -0.559523), le plus proche du centroïde des 27 adresses BAN « Place de Stalingrad, Bordeaux » (44.840488, -0.559678), parmi ceux de la plus grande composante fortement connexe de la grande échelle (45 590 carrefours).
+- Découpage : un carrefour est dans le disque par sa propre position ; un tronçon est gardé si ses deux bouts y sont et s'il est ouvert au vélo cargo ; puis plus grande composante fortement connexe ; une adresse est gardée si elle est dans le disque et si son carrefour le plus proche (calculé par le découpage parmi tous les carrefours du disque, écrit dans le fichier des adresses) est dans la composante. Carrefours réindexés par identifiant d'origine croissant. Point d'entrée testé : construire une échelle à partir d'un référentiel, d'un réseau et d'une graine, sur un mini référentiel et un mini réseau écrits à la main.
+- Générateur, précisions : caisses équiprobables ; heures hors pointe en effectifs fixes à une unité près, le reste aux premières heures ; numéro trop grand = dernier numéro de la rue + tirage entre 10 et 200 ; voie inexistante prise dans une autre commune, à plus de 2 de Levenshtein de toutes les voies de la commune, sans faute ; cas limites comptés dans les 600, 3 000 et 9 000 ; commande trop grosse de 250 L.
+- Brique 3, précisions : vmax calculé sur les temps arrondis avec la fonction de distance du projet, admissibilité vérifiée par un test ; requête servie par le cache = 0 nœud fixé, coût du cache reporté à part ; piège de la piste rapide seulement dans l'instance de référence.
+- Brique 4, départ : la règle appartient à la brique 4 (heure de départ prévue = la plus tôt entre (b) et (c), signalement de (a)), la simulation l'appelle et planifie l'événement ; à confirmer par Lenny. Recuit : nombre d'itérations fixe, calibré une fois (environ 40 ms à 10 arrêts) puis écrit dans la fiche.
 - Simulation : à l'arrivée, seule la nouvelle commande est tentée ; au retour d'un coursier, toute la file est retentée dans l'ordre des heures limites. La simulation continue après 20 h jusqu'à la dernière livraison ou le dernier refus.
 - Seuil : le 1 % porte sur les commandes passées pendant l'heure la plus chargée ; un refus se constate à chaque événement ; « trop loin » quand trajet dépôt → adresse + 5 min de chargement + 3 min de remise dépasse 2 h, jugé à l'arrivée ; flux réduit par un tirage u à graine (jeux emboîtés) ; « au-delà du flux nominal » si 1 × tient ; deuxième dichotomie sur un entier entre 40 et 300 coursiers.
 - Brique 3 : un seul point d'entrée testé (temps de trajet et nœuds fixés, cache du dépôt compris) ; requêtes du critère entre carrefours à moins de 3 km, jeu uniforme en pire cas ; 500 requêtes pour les variantes au-delà de 100 ms ; matrice « hors mémoire » à la grande échelle.
@@ -225,8 +237,8 @@ Décisions prises :
 
 Questions ouvertes (fiche §7) :
 
-- [ ] Où est le dépôt du cours (adresses, réseau) ?
-- [ ] Sous quelle licence sont les données du cours ?
+- [x] Où est le dépôt du cours (adresses, réseau) ? Voir les décisions ci-dessus.
+- [x] Sous quelle licence sont les données du cours ? Licence Ouverte 2.0 (BAN), ODbL 1.0 (OpenStreetMap).
 - [ ] Notre lecture de la « tournée en cours » (la tournée en préparation au dépôt) est-elle acceptée ?
 - [ ] Nos échelles en disques autour du dépôt sont-elles acceptées ?
 
