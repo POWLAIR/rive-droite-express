@@ -74,18 +74,19 @@ Servir d'abord la commande dont l'heure limite est la plus proche, et proposer l
 
 Donner, à la demande, le temps à vélo cargo entre deux carrefours du réseau.
 
-- Temps d'un tronçon : le réseau du cours n'a pas de champ temps, donc `max(1, arrondi(mètres ÷ 15 km/h))` en secondes entières, calculé une fois au chargement. La vitesse est uniforme dans les vraies données.
-- Critère : p95 ≤ 8 ms par appel ; temps rendu exact (égal au temps minimal, une égalité d'entiers puisqu'un trajet est une somme d'entiers). Un carrefour injoignable renvoie `Infinity` ; le banc écrit « injoignable », car `JSON.stringify(Infinity)` donne `null`.
+- Temps d'un tronçon : le réseau du cours n'a pas de champ temps ; à l'intérieur de la brique 3, `max(1, arrondi(mètres ÷ (15 km/h) × 1000))` en millisecondes entières, calculé une fois au chargement. La vitesse est uniforme dans les vraies données, et vmax reste à environ 15 km/h.
+- Le point d'entrée rend des secondes entières (arrondi du total en millisecondes) à la brique 4 et à la simulation ; l'horloge, le JSON et les autres briques restent en secondes depuis minuit.
+- Critère : p95 ≤ 8 ms par appel ; temps rendu exact (égal au temps minimal, une égalité d'entiers en millisecondes, dans le test de référence comme au banc). Un carrefour injoignable renvoie `Infinity` ; le banc écrit « injoignable », car `JSON.stringify(Infinity)` donne `null`.
 - Les temps dépôt ↔ tout carrefour se calculent une fois au démarrage (un Dijkstra complet sur le graphe, un autre sur le graphe inversé) et se gardent en cache.
 - Approches, sur deux axes :
   - représentation : matrice d'adjacence, listes d'adjacence, tableaux compacts (CSR) ;
   - algorithme : Dijkstra simple, Dijkstra avec tas, A* guidé par la distance à vol d'oiseau divisée par la vitesse maximale du réseau (vmax = maximum, sur les tronçons vélo, de distance à vol d'oiseau (départ, arrivée) / temps arrondi, avec la fonction de distance du projet ; un test vérifie que l'heuristique reste admissible). Tous s'arrêtent dès que la cible est fixée.
-- Mesure : p95 sur 10 000 requêtes, plus le nombre de nœuds fixés (déterministe). Une requête servie par le cache du dépôt compte 0 nœud fixé ; le coût du cache se reporte à part (temps au démarrage, V nœuds fixés par sens).
+- Mesure : p95 sur 10 000 requêtes, plus le nombre de nœuds fixés (déterministe) ; le banc journalise vmax. Une requête servie par le cache du dépôt compte 0 nœud fixé ; le coût du cache se reporte à part (temps au démarrage, V nœuds fixés par sens).
 - Le piège de la piste rapide ne vit que dans l'instance de référence (vitesse uniforme dans les vraies données) ; celui de la Garonne loin d'un pont reste réel.
 
 ### Brique 4 — Insérer et charger (Optimiser sous contrainte) — Paul
 
-Insérer la nouvelle commande dans la tournée en cours d'un coursier sans faire rater d'heure limite, puis, au départ, choisir quoi charger quand la caisse ne peut pas tout prendre.
+Insérer la nouvelle commande dans la tournée en cours d'un coursier sans faire rater d'heure limite, puis, au retour d'un coursier, choisir quoi charger pour son départ suivant quand la caisse ne peut pas tout prendre.
 
 - Modèle : une tournée = dépôt → livraisons → dépôt. Le coursier part à la première de trois conditions :
   - (a) sa caisse ne peut plus prendre la commande suivante ;
@@ -97,7 +98,7 @@ Insérer la nouvelle commande dans la tournée en cours d'un coursier sans faire
 - Critère chargement :
   - les commandes urgentes sont chargées d'office, départagées par heure limite puis identifiant ;
   - le reste se départage au montant, à au moins 95 % du montant optimal en moyenne, pire cas reporté ;
-  - p95 < 50 ms, calculé au départ du coursier, hors du chemin d'une commande ;
+  - p95 < 50 ms, calculé au retour du coursier pour préparer son départ suivant, hors du chemin d'une commande ;
   - une urgente qui ne rentre pas reste en file, et devient un refus quand sa livraison à temps devient impossible ;
   - une commande plus grosse que toutes les caisses est refusée d'office.
 - Approches tournée : A, insertion au meilleur endroit (testée sur les 5 coursiers proposés) puis 2-opt ; B, recuit simulé sur la tournée du coursier retenu (nombre d'itérations fixe, calibré une fois pour tenir environ 40 ms à 10 arrêts sur la machine de référence puis écrit dans la fiche ; refroidissement 0,995, graine 2026) ; référence, Held-Karp, exact avec des heures limites et candidat pour la production.
@@ -213,13 +214,15 @@ Décisions prises :
 - Composante fortement connexe sur les tronçons vélo, aux trois échelles : aucun carrefour des données n'est injoignable, `Infinity` n'apparaît que dans l'instance de référence de la brique 3.
 - Identifiants : commandes et coursiers en entiers séquentiels du générateur ; carrefours en entiers denses de 0 à V − 1, réindexés au chargement, avec la correspondance vers l'identifiant d'origine ; adresses sous l'identifiant d'origine du cours (chaîne). Égalités départagées par comparaison numérique.
 - Générateur : volumes selon une loi triangulaire (2, mode 3, 40) arrondie, 15 L de moyenne, la commande de 250 L injectée hors de cette loi ; journée de 8 h à 20 h, 80 % des commandes réparties sur les 11 heures hors heure de pointe en effectifs fixes à une unité près, arrivées uniformes à la seconde ; saisie « numéro voie, commune », sans abréviation ; 1 % d'adresses inexistantes, moitié de chaque sorte, au moins une de chaque ; un exemplaire de chacun des trois autres cas limites ; caisses tirées à graine selon l'indice du coursier.
-- Temps de trajet : le réseau du cours n'a pas de champ temps, le repli à 15 km/h s'applique à tous les tronçons : `max(1, arrondi(mètres ÷ 15 km/h))` secondes entières par tronçon, calculées une fois au chargement ; un trajet est une somme d'entiers, « exact » veut dire une égalité d'entiers.
+- Temps de trajet : le réseau du cours n'a pas de champ temps, le repli à 15 km/h s'applique à tous les tronçons. À l'intérieur de la brique 3, `max(1, arrondi(mètres ÷ (15 km/h) × 1000))` millisecondes entières par tronçon, calculées une fois au chargement ; un trajet est une somme d'entiers, « exact » veut dire une égalité d'entiers en millisecondes (test de référence et banc) ; vmax reste à environ 15 km/h et le banc le journalise. Le point d'entrée rend des secondes entières (arrondi du total) à la brique 4 et à la simulation ; tout le reste reste en secondes depuis minuit. Remplace la règle en secondes par tronçon, qui affaiblissait A* (un tronçon de 6 m arrondi à 1 s roule à environ 22 km/h).
 - Données du cours : https://github.com/Alexandre-stoppini/Algo-Comparative-EFREI-2026-2027, `data/referentiel/` ; BAN sous Licence Ouverte 2.0, réseau OpenStreetMap sous ODbL 1.0 (lus dans `LICENCE_BAN.txt` et `graphe/LICENCE_OSM.txt`) ; attribution dans le README ; `data/` reste non versionné.
 - Distance : une seule fonction pour tout le projet, la projection équirectangulaire locale centrée sur le dépôt, en mètres (disques, carrefour le plus proche, tranches de distance, heuristique d'A*).
 - Dépôt : carrefour d'identifiant d'origine 21875 (44.840753, -0.559523), le plus proche du centroïde des 27 adresses BAN « Place de Stalingrad, Bordeaux » (44.840488, -0.559678), parmi ceux de la plus grande composante fortement connexe de la grande échelle (45 590 carrefours).
 - Découpage : un carrefour est dans le disque par sa propre position ; un tronçon est gardé si ses deux bouts y sont et s'il est ouvert au vélo cargo ; puis plus grande composante fortement connexe ; une adresse est gardée si elle est dans le disque et si son carrefour le plus proche (calculé par le découpage parmi tous les carrefours du disque, écrit dans le fichier des adresses) est dans la composante. Carrefours réindexés par identifiant d'origine croissant. Point d'entrée testé : construire une échelle à partir d'un référentiel, d'un réseau et d'une graine, sur un mini référentiel et un mini réseau écrits à la main.
 - Générateur, précisions : caisses équiprobables ; heures hors pointe en effectifs fixes à une unité près, le reste aux premières heures ; numéro trop grand = dernier numéro de la rue + tirage entre 10 et 200 ; voie inexistante prise dans une autre commune, à plus de 2 de Levenshtein de toutes les voies de la commune, sans faute ; cas limites comptés dans les 600, 3 000 et 9 000 ; commande trop grosse de 250 L.
 - Brique 3, précisions : vmax calculé sur les temps arrondis avec la fonction de distance du projet, admissibilité vérifiée par un test ; requête servie par le cache = 0 nœud fixé, coût du cache reporté à part ; piège de la piste rapide seulement dans l'instance de référence.
+- Brique 3, taille : 45 590 carrefours à la grande échelle après réduction (46 565 avant) ; matrice ≈ 2,08 milliards de cases, 15,5 Go, toujours hors mémoire.
+- Brique 4, chargement : il se calcule au retour d'un coursier, pour préparer son départ suivant (son p95 aussi).
 - Brique 4, départ : la règle appartient à la brique 4 (heure de départ prévue = la plus tôt entre (b) et (c), signalement de (a)), la simulation l'appelle et planifie l'événement ; à confirmer par Lenny. Recuit : nombre d'itérations fixe, calibré une fois (environ 40 ms à 10 arrêts) puis écrit dans la fiche.
 - Simulation : à l'arrivée, seule la nouvelle commande est tentée ; au retour d'un coursier, toute la file est retentée dans l'ordre des heures limites. La simulation continue après 20 h jusqu'à la dernière livraison ou le dernier refus.
 - Seuil : le 1 % porte sur les commandes passées pendant l'heure la plus chargée ; un refus se constate à chaque événement ; « trop loin » quand trajet dépôt → adresse + 5 min de chargement + 3 min de remise dépasse 2 h, jugé à l'arrivée ; flux réduit par un tirage u à graine (jeux emboîtés) ; « au-delà du flux nominal » si 1 × tient ; deuxième dichotomie sur un entier entre 40 et 300 coursiers.
